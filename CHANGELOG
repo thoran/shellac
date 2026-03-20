@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.4.1 - 20260311
+
+Simplify Step 1 flow control.
+
+  1. ~ Shellac#create_launcher_script: Step 1 uses error/exit-code instead of capturing output string.
+
 0.4.0 - 20260311
 
 Add a 3-step cascade for window discovery after restart.

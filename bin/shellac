@@ -2,7 +2,7 @@
 # shellac
 
 # 20260311
-# 0.4.0
+# 0.4.1
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -18,6 +18,8 @@
 # -/0: Add a 3-step cascade for window discovery after restart.
 # 1. ~ Shellac#create_launcher_script: 3-step cascade: 1. title search, 2. marker search via iterm-search, 3. create new window.
 # 2. ~ Shellac#create_launcher_script: Step 3 echoes '# SHELLAC:<app_name>' as a marker for Step 2 to find post-restart.
+# 0/1: Simplify Step 1 flow control.
+# 3. ~ Shellac#create_launcher_script: Step 1 uses error/exit-code instead of capturing output string.
 
 require 'fileutils'
 require 'json'
@@ -84,25 +86,26 @@ class Shellac
       #!/bin/bash
 
       # Step 1: Search by title
-      FOUND=$(osascript <<'APPLESCRIPT'
+      osascript <<'APPLESCRIPT'
       tell application "iTerm"
+        activate
         repeat with aWindow in windows
           repeat with aTab in tabs of aWindow
             repeat with aSession in sessions of aTab
               if name of aSession contains "#{@window_title}" then
+                tell aTab
+                  select
+                end tell
                 set index of aWindow to 1
-                tell aTab to select
-                return "found"
+                return
               end if
             end repeat
           end repeat
         end repeat
-        return "not_found"
+        error number 1
       end tell
       APPLESCRIPT
-      )
-      if [ "$FOUND" = "found" ]; then
-        osascript -e 'tell application "iTerm" to activate'
+      if [ $? -eq 0 ]; then
         exit 0
       fi
 
