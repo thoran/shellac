@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.5.0 - 20260311
+
+Retitle orphaned windows on revival.
+
+  1. ~ Shellac#create_launcher_script: Step 2 retitles the window after activating it.
+
 0.4.4 - 20260311
 
 Use a Python HEREDOC with explicit python3 path.
