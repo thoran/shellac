@@ -2,7 +2,7 @@
 # shellac
 
 # 20260311
-# 0.5.0
+# 0.6.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -14,9 +14,9 @@
 # 5. shellac install
 # 6. shellac reinstall
 
-# Changes since 0.4:
-# -/0: Retitle orphaned windows on revival.
-# 1. ~ Shellac#create_launcher_script: Step 2 retitles the window after activating it.
+# Changes since 0.5:
+# -/0: Revive orphaned windows by re-running the original command.
+# 1. ~ Shellac#create_launcher_script: Step 2 re-runs the original command after retitling.
 
 require 'fileutils'
 require 'json'
@@ -107,11 +107,13 @@ class Shellac
         exit 0
       fi
 
+
       # Step 2: Search for marker in scrollback via Python API
-      /opt/homebrew/bin/python3 - "#{@app_name}" <<'PYTHON' 2>>/tmp/shellac-debug.log
+      /opt/homebrew/bin/python3 - "#{@app_name}" "#{@command}" <<'PYTHON' 2>>/tmp/shellac-debug.log
       import iterm2, sys
       marker = "# SHELLAC:" + sys.argv[1]
       title = "APP: " + sys.argv[1]
+      command = sys.argv[2]
       async def main(connection):
           app = await iterm2.async_get_app(connection)
           await app.async_activate()
@@ -125,6 +127,7 @@ class Shellac
                           await tab.async_select()
                           cmd = "unset PROMPT_COMMAND; printf " + repr('\033]0;' + title + '\007')
                           await session.async_send_text(cmd + chr(10))
+                          await session.async_send_text(command + chr(10))
                           sys.exit(0)
           sys.exit(1)
       iterm2.run_until_complete(main)
