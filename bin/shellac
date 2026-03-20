@@ -1,0 +1,179 @@
+#!/usr/bin/env ruby
+# shellac
+
+# 20260112
+# 0.0.0
+
+# Description: Generate .app bundles for launching/finding shell programs in iTerm.
+
+# Examples:
+# 1. shellac --name "Alpine" --command "alpine"
+# 2. shellac --name "Documents" --command "cd documents"
+# 3a. shellac --name "Logs" --command "tail -f /var/log/system.log"
+# 3b. shellac -n "Logs" --c "tail -f /var/log/system.log"
+
+require 'fileutils'
+require 'switches.rb'
+
+class Shellac
+  def generate(output_dir: '.')
+    app_path = File.join(output_dir, "#{@app_name}.app")
+    create_directory_structure(app_path)
+    create_info_plist(app_path)
+    create_launcher_script(app_path)
+    create_pkginfo(app_path)
+    copy_icon(app_path) if @icon_path
+    puts "Created: #{app_path}"
+  end
+
+  private
+
+  def initialize(app_name:, command:, icon_path: nil)
+    @app_name = app_name
+    @command = command
+    @icon_path = icon_path
+    @bundle_id = "com.thoran.shellac.#{sanitize_bundle_id(app_name)}"
+    @window_title = "APP: #{app_name}"
+  end
+
+  def create_directory_structure(app_path)
+    FileUtils.mkdir_p(File.join(app_path, 'Contents', 'MacOS'))
+    FileUtils.mkdir_p(File.join(app_path, 'Contents', 'Resources'))
+  end
+
+  def create_info_plist(app_path)
+    plist = <<~PLIST
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>CFBundleExecutable</key>
+        <string>launcher</string>
+        <key>CFBundleIdentifier</key>
+        <string>#{@bundle_id}</string>
+        <key>CFBundleName</key>
+        <string>#{@app_name}</string>
+        <key>CFBundlePackageType</key>
+        <string>APPL</string>
+        <key>CFBundleShortVersionString</key>
+        <string>1.0</string>
+        <key>CFBundleVersion</key>
+        <string>1</string>
+        #{icon_plist_entry}
+        <key>LSMinimumSystemVersion</key>
+        <string>10.13</string>
+        <key>NSHighResolutionCapable</key>
+        <true/>
+      </dict>
+      </plist>
+    PLIST
+
+    File.write(File.join(app_path, 'Contents', 'Info.plist'), plist)
+  end
+
+  def create_launcher_script(app_path)
+    launcher = <<~LAUNCHER
+      #!/bin/bash
+      osascript <<'APPLESCRIPT'
+      tell application "iTerm"
+        activate
+
+        -- Look for existing window with our title
+        set windowFound to false
+        repeat with aWindow in windows
+          repeat with aTab in tabs of aWindow
+            repeat with aSession in sessions of aTab
+              if name of aSession contains "#{@window_title}" then
+                set windowFound to true
+                select aWindow
+                select aTab
+                exit repeat
+              end if
+            end repeat
+            if windowFound then exit repeat
+          end repeat
+          if windowFound then exit repeat
+        end repeat
+
+        -- If not found, create new window
+        if not windowFound then
+          create window with default profile
+          tell current session of current window
+            set name to "#{@window_title}"
+            write text "#{escape_for_applescript(@command)}"
+          end tell
+        end if
+      end tell
+      APPLESCRIPT
+    LAUNCHER
+
+    launcher_path = File.join(app_path, 'Contents', 'MacOS', 'launcher')
+    File.write(launcher_path, launcher)
+    FileUtils.chmod(0755, launcher_path)
+  end
+
+  def escape_for_applescript(str)
+    str.gsub('\\', '\\\\\\\\').gsub('"', '\\"')
+  end
+
+  def create_pkginfo(app_path)
+    File.write(File.join(app_path, 'Contents', 'PkgInfo'), 'APPL????')
+  end
+
+  def copy_icon(app_path)
+    if File.exist?(@icon_path)
+      FileUtils.cp(@icon_path, File.join(app_path, 'Contents', 'Resources', 'AppIcon.icns'))
+    else
+      warn "Icon file not found: #{@icon_path}"
+    end
+  end
+
+  def icon_plist_entry
+    if @icon_path
+      <<~ICON
+        <key>CFBundleIconFile</key>
+        <string>AppIcon</string>
+      ICON
+    else
+      ''
+    end
+  end
+
+  def sanitize_bundle_id(name)
+    name.downcase.gsub(/[^a-z0-9]/, '')
+  end
+end
+
+def switches
+  @switches ||= Switches.new do |s|
+    s.required!(:name){'App name'}
+    s.required!(:command){'Shell command to run'}
+    s.optional!(:icon){'Path to .icns icon file'}
+    s.optional!(:output, default: '.'){'Output directory'}
+    s.perform(:help?) do
+      puts "shellac - Shell + Mac App Creator"
+      puts "Usage: shellac --name APP_NAME --command COMMAND [options]"
+      puts
+      puts "Required:"
+      puts "  --name, -n NAME        App name"
+      puts "  --command, -c COMMAND  Shell command to run"
+      puts
+      puts "Optional:"
+      puts "  --icon, -i PATH        Path to .icns icon file"
+      puts "  --output, -o DIR       Output directory (default: current)"
+      puts "  --help, -h             Show this help"
+      exit
+    end
+  end
+end
+
+def main
+  generator = Shellac.new(
+    app_name: switches.name,
+    command: switches.command,
+    icon_path: switches.icon
+  )
+  generator.generate(output_dir: switches.output)
+end
+
+main

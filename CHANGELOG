@@ -1,0 +1,21 @@
+# CHANGELOG
+
+0.0.0 - 20260112
+
+(Initial version)
+
+  1. + require 'fileutils'
+  2. + require 'switches.rb'
+  3. + class Shellac
+  4. + generate()
+  5. + initialize()
+  6. + create_directory_structure()
+  7. + create_info_plist()
+  8. + create_launcher_script()
+  9. + escape_for_applescript()
+  10. + create_pkginfo()
+  11. + copy_icon()
+  12. + icon_plist_entry()
+  13. + sanitize_bundle_id()
+  14. + switches()
+  15. + main()
