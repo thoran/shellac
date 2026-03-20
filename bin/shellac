@@ -2,7 +2,7 @@
 # shellac
 
 # 20260320
-# 0.9.0
+# 0.10.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -15,16 +15,9 @@
 # 6. shellac install
 # 7. shellac reinstall
 
-# Changes since 0.8:
-# -/0: + setup sub-command
-# 1. + homebrew_installed?()
-# 2. + python3_installed?()
-# 3. + iterm2_python_package_installed?()
-# 4. + install_homebrew()
-# 5. + install_python3()
-# 6. + install_iterm2_python_package()
-# 7. + setup()
-# 8. ~ EXAMPLE_CONFIG: Use symbol keys as they resolve to the same JSON.
+# Changes since 0.9:
+# -/0: Noisy skips when installing.
+# 1. ~ install(): Indicate when an app is skipped being generated because it already exists.
 
 require 'fileutils'
 require 'json'
@@ -385,7 +378,10 @@ def install
       next
     end
     install_path = "#{install_directory}/#{app_config['name']}.app"
-    next if File.exist?(install_path)
+    if File.exist?(install_path)
+      puts "Skipped: #{install_path} (already exists)"
+      next
+    end
     generate(
       app_name: app_config['name'],
       command: app_config['command'],
