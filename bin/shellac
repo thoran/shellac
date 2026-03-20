@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # shellac
 
-# 20260312
-# 0.7.0
+# 20260320
+# 0.7.1
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -20,6 +20,9 @@
 # 2. ~ Shellac#create_launcher_script: Step 2 searches for marker from config instead of '# SHELLAC:<app_name>'.
 # 3. - Shellac#create_launcher_script: Remove echo of '# SHELLAC:<app_name>' from Step 3.
 # 4. + switches(): Add --marker switch.
+# 0/1: Change the default marker to include the full prompt, so inclusive of '>'.
+# 5. ~ Shellac#initialize: Assign the default marker with /app_name/"#{app_name}>"/
+# 6. ~ EXAMPLE_CONFIG: Specifying that marker isn't necessary because it is the default now.
 
 require 'fileutils'
 require 'json'
@@ -42,7 +45,7 @@ class Shellac
     @app_name = app_name
     @command = command
     @icon_path = icon_path
-    @marker = marker || app_name
+    @marker = marker || "#{app_name}>"
     @bundle_id = "com.thoran.shellac.#{sanitize_bundle_id(app_name)}"
     @window_title = "APP: #{app_name}"
   end
@@ -190,7 +193,7 @@ end
 
 EXAMPLE_CONFIG = [
   {"name" => "alpine", "command" => "alpine"},
-  {"name" => "Documents", "command" => "cd ~/Documents", "marker" => "Documents>"},
+  {"name" => "Documents", "command" => "cd ~/Documents"},
   {"name" => "logs", "command" => "tail -f /var/log/system.log"}
 ]
 
