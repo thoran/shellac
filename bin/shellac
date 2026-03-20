@@ -2,7 +2,7 @@
 # shellac
 
 # 20260320
-# 0.7.1
+# 0.8.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -14,15 +14,13 @@
 # 5. shellac install
 # 6. shellac reinstall
 
-# Changes since 0.6:
-# -/0: Replace hardcoded marker with user-configurable marker, defaulting to app name.
-# 1. + Shellac#initialize: Add marker parameter, defaulting to app_name.
-# 2. ~ Shellac#create_launcher_script: Step 2 searches for marker from config instead of '# SHELLAC:<app_name>'.
-# 3. - Shellac#create_launcher_script: Remove echo of '# SHELLAC:<app_name>' from Step 3.
-# 4. + switches(): Add --marker switch.
-# 0/1: Change the default marker to include the full prompt, so inclusive of '>'.
-# 5. ~ Shellac#initialize: Assign the default marker with /app_name/"#{app_name}>"/
-# 6. ~ EXAMPLE_CONFIG: Specifying that marker isn't necessary because it is the default now.
+# Changes since 0.7:
+# -/0: DRY refactoring.
+# 1. + generate(): A single place to call Shellac#generate.
+# 2. + buildable?() Extract the build() guard clause logic.
+# 3. ~ build(): Use buildable?() and generate().
+# 4. + validate_app_config(): Extract the app config completeness logic.
+# 5. ~ install(): Use validate_app_config() and generate().
 
 require 'fileutils'
 require 'json'
@@ -286,50 +284,64 @@ def init
   exit
 end
 
+def generate(app_name:, command:, icon_path: nil, marker: nil, output_dir:)
+  generator = Shellac.new(
+    app_name: app_name,
+    command: command,
+    icon_path: icon_path,
+    marker: marker
+  )
+  generator.generate(output_dir: output_dir)
+end
+
+def buildable?
+  switches.name && switches.command
+end
+
 def build
-  unless switches.name && switches.command
+  unless buildable?
     puts "Error: build requires --name and --command"
     puts "Use --help for usage"
     exit 1
   end
-  generator = Shellac.new(
+  generate(
     app_name: switches.name,
     command: switches.command,
     icon_path: switches.icon,
-    marker: switches.marker
+    marker: switches.marker,
+    output_dir: install_directory
   )
-  generator.generate(output_dir: install_directory)
+end
+
+def validate_app_config(app_config, index)
+  if app_config['name'] && app_config['command']
+    nil
+  elsif app_config['name']
+    "Warning: Skipping entry #{index + 1} - missing 'command'."
+  elsif app_config['command']
+    "Warning: Skipping entry #{index + 1} - missing 'name'."
+  else
+    "Warning: Skipping entry #{index + 1} - missing 'name' and 'command'."
+  end
 end
 
 def install
-  unless config.is_a?(Array)
-    puts "Error: The config file must contain a JSON array."
-    exit 1
-  end
   puts "Installing #{config.size} app(s) to: #{install_directory}."
   puts
   config.each_with_index do |app_config, index|
-    unless app_config['name'] && app_config['command']
-      unless app_config['name'] && !app_config['command']
-        puts "Warning: Skipping entry #{index + 1} - missing 'command'."
-        next
-      end
-      unless !app_config['name'] && app_config['command']
-        puts "Warning: Skipping entry #{index + 1} - missing 'name'."
-        next
-      end
-      puts "Warning: Skipping entry #{index + 1} - missing 'name' and 'command'."
+    if error = validate_app_config(app_config, index)
+      puts error
       next
     end
     install_path = "#{install_directory}/#{app_config['name']}.app"
     next if File.exist?(install_path)
-    generator = Shellac.new(
+    generate(
       app_name: app_config['name'],
       command: app_config['command'],
       icon_path: app_config['icon'],
-      marker: app_config['marker']
+      marker: app_config['marker'],
+      output_dir: install_directory
     )
-    generator.generate(output_dir: install_directory)
   end
 end
 

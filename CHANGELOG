@@ -1,5 +1,15 @@
 # CHANGELOG
 
+0.8.0 - 20260320
+
+DRY refactoring.
+
+  1. + generate(): A single place to call Shellac#generate.
+  2. + buildable?() Extract the build() guard clause logic.
+  3. ~ build(): Use buildable?() and generate().
+  4. + validate_app_config(): Extract the app config completeness logic.
+  5. ~ install(): Use validate_app_config() and generate().
+
 0.7.1 - 20260320
 
 Change the default marker to include the full prompt, so inclusive of '>'.
