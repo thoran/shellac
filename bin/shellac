@@ -2,7 +2,7 @@
 # shellac
 
 # 20260311
-# 0.4.1
+# 0.4.2
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -20,6 +20,10 @@
 # 2. ~ Shellac#create_launcher_script: Step 3 echoes '# SHELLAC:<app_name>' as a marker for Step 2 to find post-restart.
 # 0/1: Simplify Step 1 flow control.
 # 3. ~ Shellac#create_launcher_script: Step 1 uses error/exit-code instead of capturing output string.
+# 1/2: Fix Step 2 window targeting and PATH availability.
+# 4. ~ Shellac#create_launcher_script: Step 2 uses window number instead of window_id for AppleScript targeting.
+# 5. ~ Shellac#create_launcher_script: Add $HOME/bin to PATH for iterm-search availability.
+# 6. ~ Shellac#create_launcher_script: Step 2 exact-matches marker line to avoid false positives.
 
 require 'fileutils'
 require 'json'
@@ -84,6 +88,7 @@ class Shellac
   def create_launcher_script(app_path)
     launcher = <<~LAUNCHER
       #!/bin/bash
+      PATH="$HOME/bin:$PATH"
 
       # Step 1: Search by title
       osascript <<'APPLESCRIPT'
@@ -110,23 +115,32 @@ class Shellac
       fi
 
       # Step 2: Search for marker in scrollback
-      MATCH=$(iterm-search --format json "# SHELLAC:#{@app_name}" 2>/dev/null)
-      WINDOW_ID=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "window_id") if j.any?' 2>/dev/null)
-      TAB_NUMBER=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "tab") if j.any?' 2>/dev/null)
-      if [ -n "$WINDOW_ID" ] && [ -n "$TAB_NUMBER" ]; then
+      # MATCH=$(iterm-search --format json "# SHELLAC:#{@app_name}" 2>/dev/null)
+      # MATCH=$(bash -lc 'iterm-search --format json "# SHELLAC:'"#{@app_name}"'"' 2>/dev/null)
+      # WINDOW_NUMBER=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "window") if j.any?' 2>/dev/null)
+      # TAB_NUMBER=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "tab") if j.any?' 2>/dev/null)
+      MATCH=$(bash -lc 'iterm-search --format json "# SHELLAC:'"#{@app_name}"'"' 2>/dev/null)
+      WINDOW_NUMBER=$(echo "$MATCH" | ruby -rjson -e '
+        j = JSON.parse(STDIN.read)
+        m = j.find{|r| r["lines"].any?{|l| l.strip == "# SHELLAC:'"#{@app_name}"'"}}
+        puts m["window"] if m
+      ' 2>/dev/null)
+      TAB_NUMBER=$(echo "$MATCH" | ruby -rjson -e '
+        j = JSON.parse(STDIN.read)
+        m = j.find{|r| r["lines"].any?{|l| l.strip == "# SHELLAC:'"#{@app_name}"'"}}
+        puts m["tab"] if m
+      ' 2>/dev/null)
+      echo "MATCH: $MATCH" >> /tmp/shellac-debug.log
+      echo "WINDOW_NUMBER: $WINDOW_NUMBER" >> /tmp/shellac-debug.log
+      echo "TAB_NUMBER: $TAB_NUMBER" >> /tmp/shellac-debug.log
+      echo "PATH: $PATH" >> /tmp/shellac-debug.log
+      if [ -n "$WINDOW_NUMBER" ] && [ -n "$TAB_NUMBER" ]; then
         osascript <<APPLESCRIPT
         tell application "iTerm"
           activate
-          repeat with aWindow in windows
-            if id of aWindow is "$WINDOW_ID" then
-              set index of aWindow to 1
-              set aTab to tab $TAB_NUMBER of aWindow
-              select aTab
-              tell current session of aTab
-                write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'"
-              end tell
-            end if
-          end repeat
+          set aWindow to window $WINDOW_NUMBER
+          set index of aWindow to 1
+          select tab $TAB_NUMBER of aWindow
         end tell
       APPLESCRIPT
         exit 0

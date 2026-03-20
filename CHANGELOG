@@ -1,5 +1,13 @@
 # CHANGELOG
 
+0.4.2 - 20260311
+
+Fix Step 2 window targeting and PATH availability.
+
+  1. ~ Shellac#create_launcher_script: Step 2 uses window number instead of window_id for AppleScript targeting.
+  2. ~ Shellac#create_launcher_script: Add $HOME/bin to PATH for iterm-search availability.
+  3. ~ Shellac#create_launcher_script: Step 2 exact-matches marker line to avoid false positives.
+
 0.4.1 - 20260311
 
 Simplify Step 1 flow control.
