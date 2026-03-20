@@ -1,5 +1,18 @@
 # CHANGELOG
 
+0.9.0 - 20260320
+
++ setup sub-command
+
+  1. + homebrew_installed?()
+  2. + python3_installed?()
+  3. + iterm2_python_package_installed?()
+  4. + install_homebrew()
+  5. + install_python3()
+  6. + install_iterm2_python_package()
+  7. + setup()
+  8. ~ EXAMPLE_CONFIG: Use symbol keys as they resolve to the same JSON.
+
 0.8.0 - 20260320
 
 DRY refactoring.

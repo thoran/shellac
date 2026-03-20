@@ -2,25 +2,29 @@
 # shellac
 
 # 20260320
-# 0.8.0
+# 0.9.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
 # Examples:
-# 1. shellac init
-# 2. shellac build --name "alpine" --command "alpine"
-# 3. shellac build --name "Documents" --command "cd ~/Documents"
-# 4. shellac build --name "logs" --command "tail -f /var/log/system.log"
-# 5. shellac install
-# 6. shellac reinstall
+# 1. shellac setup
+# 2. shellac init
+# 3. shellac build --name "alpine" --command "alpine"
+# 4. shellac build --name "Documents" --command "cd ~/Documents"
+# 5. shellac build --name "logs" --command "tail -f /var/log/system.log"
+# 6. shellac install
+# 7. shellac reinstall
 
-# Changes since 0.7:
-# -/0: DRY refactoring.
-# 1. + generate(): A single place to call Shellac#generate.
-# 2. + buildable?() Extract the build() guard clause logic.
-# 3. ~ build(): Use buildable?() and generate().
-# 4. + validate_app_config(): Extract the app config completeness logic.
-# 5. ~ install(): Use validate_app_config() and generate().
+# Changes since 0.8:
+# -/0: + setup sub-command
+# 1. + homebrew_installed?()
+# 2. + python3_installed?()
+# 3. + iterm2_python_package_installed?()
+# 4. + install_homebrew()
+# 5. + install_python3()
+# 6. + install_iterm2_python_package()
+# 7. + setup()
+# 8. ~ EXAMPLE_CONFIG: Use symbol keys as they resolve to the same JSON.
 
 require 'fileutils'
 require 'json'
@@ -190,9 +194,9 @@ class Shellac
 end
 
 EXAMPLE_CONFIG = [
-  {"name" => "alpine", "command" => "alpine"},
-  {"name" => "Documents", "command" => "cd ~/Documents"},
-  {"name" => "logs", "command" => "tail -f /var/log/system.log"}
+  {name: "alpine", command: "alpine"},
+  {name: "Documents", command: "cd ~/Documents"},
+  {name: "logs", command: "tail -f /var/log/system.log"}
 ]
 
 def switches
@@ -206,12 +210,14 @@ def switches
       puts "shellac - Shell Access App Creator"
       puts
       puts "Usage:"
+      puts "  shellac setup"
       puts "  shellac init"
       puts "  shellac build --name APP_NAME --command COMMAND [options]"
       puts "  shellac install"
       puts "  shellac reinstall"
       puts
       puts "Commands:"
+      puts "  setup      Install all dependencies"
       puts "  init       Create an example config file to ~/.config/shellac/default.json"
       puts "  build      Build a single app"
       puts "  install    Install apps from config to ~/Applications/shellacs"
@@ -228,7 +234,10 @@ def switches
       puts "  -o, --output DIR       Output directory (default: ~/Applications/shellacs)"
       puts
       puts "Config file: ~/.config/shellac/default.json"
-      puts 'Format: [{"name": "App Name", "command": "command", "marker": "prompt>"}]'
+      puts "Format: ["
+      puts '  {"name": "App Name0", "command": "command0", "marker": "prompt0>"}'
+      puts '  {"name": "App Name1", "command": "command1", "marker": "prompt1>"}'
+      puts "]"
       exit
     end
   end
@@ -268,6 +277,48 @@ def config
 rescue JSON::ParserError => e
   puts "Error: Invalid JSON in config file: #{e.message}"
   exit 1
+end
+
+def homebrew_installed?
+  system('which brew > /dev/null 2>&1')
+end
+
+def python3_installed?
+  system('which python3 > /dev/null 2>&1')
+end
+
+def iterm2_python_package_installed?
+  system('python3 -c "import iterm2" > /dev/null 2>&1')
+end
+
+def install_homebrew
+  if homebrew_installed?
+    puts 'Homebrew is already installed!'
+  else
+    system('/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"')
+  end
+end
+
+def install_python3
+  if python3_installed?
+    puts 'python3 is already installed!'
+  else
+    system('brew install python')
+  end
+end
+
+def install_iterm2_python_package
+  if iterm2_python_package_installed?
+    puts 'iterm2 Python package is already installed!'
+  else
+    system('pip3 install --break-system-packages --user iterm2')
+  end
+end
+
+def setup
+  install_homebrew
+  install_python3
+  install_iterm2_python_package
 end
 
 def init
@@ -352,6 +403,7 @@ end
 
 def main
   case sub_command
+  when 'setup'; setup
   when 'init'; init
   when 'build'; build
   when 'install'; install
