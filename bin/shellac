@@ -2,7 +2,7 @@
 # shellac
 
 # 20260113
-# 0.1.0
+# 0.1.1
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -15,6 +15,8 @@
 # Changes since 0.0:
 # -/0: Find by tab if not a stand-alone window.
 # 1. ~ create_launcher_script(): Use tell instead of select to find a tab.
+# 0/1:
+# 2. Ensure that the window title isn't overwritten by the shell or iTerm.
 
 require 'fileutils'
 require 'switches.rb'
@@ -104,7 +106,7 @@ class Shellac
         if not windowFound then
           create window with default profile
           tell current session of current window
-            write text "printf '\\\\033]0;#{@window_title}\\\\007'; #{escape_for_applescript(@command)}"
+            write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'; #{escape_for_applescript(@command)}"
           end tell
         end if
       end tell

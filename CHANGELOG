@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.1.1 - 20260113
+
+Ensure that the window title isn't overwritten by the shell or iTerm.
+
+  1. Ensure that the window title isn't overwritten by the shell or iTerm.
+
 0.1.0 - 20260113
 
 Find by tab if not a stand-alone window.
