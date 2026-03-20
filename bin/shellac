@@ -2,7 +2,7 @@
 # shellac
 
 # 20260117
-# 0.2.1
+# 0.2.2
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -17,6 +17,8 @@
 # 1. ~ create_launcher_script(): Unminimize a window before selecting it.
 # 0/1: Ensure that the window comes to the foreground if already un-minimised.
 # 2. ~ create_launcher_script(): Bring the window to the foreground by changing the index of the window to 1.
+# 1/2: Reorder tab selection before window foregrounding.
+# 3. ~ create_launcher_script(): Select tab before setting window index to 1.
 
 require 'fileutils'
 require 'switches.rb'
@@ -91,10 +93,10 @@ class Shellac
             repeat with aSession in sessions of aTab
               if name of aSession contains "#{@window_title}" then
                 set windowFound to true
-                set index of aWindow to 1
                 tell aTab
                   select
                 end tell
+                set index of aWindow to 1
                 exit repeat
               end if
             end repeat

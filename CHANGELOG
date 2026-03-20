@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.2.2 - 20260117
+
+Reorder tab selection before window foregrounding.
+
+  1. ~ create_launcher_script(): Select tab before setting window index to 1.
+
 0.2.1 - 20260117
 
 Ensure that the window comes to the foreground if already un-minimised.
