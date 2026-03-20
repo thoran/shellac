@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.2.1 - 20260117
+
+Ensure that the window comes to the foreground if already un-minimised.
+
+  1. ~ create_launcher_script(): Bring the window to the foreground by changing the index of the window to 1.
+
 0.2.0 - 20260113
 
 Find by tab if not a stand-alone window.

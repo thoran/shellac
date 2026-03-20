@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # shellac
 
-# 20260113
-# 0.2.0
+# 20260117
+# 0.2.1
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -15,6 +15,8 @@
 # Changes since 0.1:
 # -/0: Find by tab if not a stand-alone window.
 # 1. ~ create_launcher_script(): Unminimize a window before selecting it.
+# 0/1: Ensure that the window comes to the foreground if already un-minimised.
+# 2. ~ create_launcher_script(): Bring the window to the foreground by changing the index of the window to 1.
 
 require 'fileutils'
 require 'switches.rb'
@@ -82,13 +84,6 @@ class Shellac
       tell application "iTerm"
         activate
 
-        -- Un-minimize all windows first so we can search them
-        repeat with aWindow in windows
-          if miniaturized of aWindow then
-            set miniaturized of aWindow to false
-          end if
-        end repeat
-
         -- Look for existing window with our title
         set windowFound to false
         repeat with aWindow in windows
@@ -96,6 +91,7 @@ class Shellac
             repeat with aSession in sessions of aTab
               if name of aSession contains "#{@window_title}" then
                 set windowFound to true
+                set index of aWindow to 1
                 tell aTab
                   select
                 end tell
