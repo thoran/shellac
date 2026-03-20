@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # shellac
 
-# 20260120
-# 0.3.0
+# 20260311
+# 0.4.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -14,11 +14,10 @@
 # 5. shellac install
 # 6. shellac reinstall
 
-# Changes since 0.2:
-# -/0: Add subcommands and batch installation from config.
-# 1. + Subcommands: build (single app) and install (batch from config).
-# 2. + install uses ~/.config/shellac/default.json, outputs to ~/Applications.
-# 3. + Creates an example ~/.config/shellac/default.json.
+# Changes since 0.3:
+# -/0: Add a 3-step cascade for window discovery after restart.
+# 1. ~ Shellac#create_launcher_script: 3-step cascade: 1. title search, 2. marker search via iterm-search, 3. create new window.
+# 2. ~ Shellac#create_launcher_script: Step 3 echoes '# SHELLAC:<app_name>' as a marker for Step 2 to find post-restart.
 
 require 'fileutils'
 require 'json'
@@ -83,36 +82,61 @@ class Shellac
   def create_launcher_script(app_path)
     launcher = <<~LAUNCHER
       #!/bin/bash
-      osascript <<'APPLESCRIPT'
-      tell application "iTerm"
-        activate
 
-        -- Look for existing window with our title
-        set windowFound to false
+      # Step 1: Search by title
+      FOUND=$(osascript <<'APPLESCRIPT'
+      tell application "iTerm"
         repeat with aWindow in windows
           repeat with aTab in tabs of aWindow
             repeat with aSession in sessions of aTab
               if name of aSession contains "#{@window_title}" then
-                set windowFound to true
-                tell aTab
-                  select
-                end tell
                 set index of aWindow to 1
-                exit repeat
+                tell aTab to select
+                return "found"
               end if
             end repeat
-            if windowFound then exit repeat
           end repeat
-          if windowFound then exit repeat
         end repeat
+        return "not_found"
+      end tell
+      APPLESCRIPT
+      )
+      if [ "$FOUND" = "found" ]; then
+        osascript -e 'tell application "iTerm" to activate'
+        exit 0
+      fi
 
-        -- If not found, create new window
-        if not windowFound then
-          create window with default profile
-          tell current session of current window
-            write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'; #{escape_for_applescript(@command)}"
-          end tell
-        end if
+      # Step 2: Search for marker in scrollback
+      MATCH=$(iterm-search --format json "# SHELLAC:#{@app_name}" 2>/dev/null)
+      WINDOW_ID=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "window_id") if j.any?' 2>/dev/null)
+      TAB_NUMBER=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "tab") if j.any?' 2>/dev/null)
+      if [ -n "$WINDOW_ID" ] && [ -n "$TAB_NUMBER" ]; then
+        osascript <<APPLESCRIPT
+        tell application "iTerm"
+          activate
+          repeat with aWindow in windows
+            if id of aWindow is "$WINDOW_ID" then
+              set index of aWindow to 1
+              set aTab to tab $TAB_NUMBER of aWindow
+              select aTab
+              tell current session of aTab
+                write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'"
+              end tell
+            end if
+          end repeat
+        end tell
+      APPLESCRIPT
+        exit 0
+      fi
+
+      # Step 3: Create new window
+      osascript <<'APPLESCRIPT'
+      tell application "iTerm"
+        activate
+        create window with default profile
+        tell current session of current window
+          write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'; echo '# SHELLAC:#{@app_name}'; #{escape_for_applescript(@command)}"
+        end tell
       end tell
       APPLESCRIPT
     LAUNCHER
@@ -173,6 +197,7 @@ def switches
       puts "  shellac init"
       puts "  shellac build --name APP_NAME --command COMMAND [options]"
       puts "  shellac install"
+      puts "  shellac reinstall"
       puts
       puts "Commands:"
       puts "  init       Create an example config file to ~/.config/shellac/default.json"

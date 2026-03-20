@@ -1,5 +1,12 @@
 # CHANGELOG
 
+0.4.0 - 20260311
+
+Add a 3-step cascade for window discovery after restart.
+
+  1. ~ Shellac#create_launcher_script: 3-step cascade: 1. title search, 2. marker search via iterm-search, 3. create new window.
+  2. ~ Shellac#create_launcher_script: Step 3 echoes '# SHELLAC:<app_name>' as a marker for Step 2 to find post-restart.
+
 0.3.0 - 20260120
 
 Add subcommands and batch installation from config.
