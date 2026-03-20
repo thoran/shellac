@@ -2,26 +2,43 @@
 # shellac
 
 # 20260320
-# 0.10.0
+# 0.11.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
 # Examples:
-# 1. shellac setup
-# 2. shellac init
-# 3. shellac build --name "alpine" --command "alpine"
-# 4. shellac build --name "Documents" --command "cd ~/Documents"
-# 5. shellac build --name "logs" --command "tail -f /var/log/system.log"
-# 6. shellac install
-# 7. shellac reinstall
+# 1. shellac init
+# 2. shellac build --name "alpine" --command "alpine"
+# 3. shellac build --name "Documents" --command "cd ~/Documents"
+# 4. shellac build --name "logs" --command "tail -f /var/log/system.log"
+# 5. shellac install
+# 6. shellac reinstall
 
-# Changes since 0.9:
-# -/0: Noisy skips when installing.
-# 1. ~ install(): Indicate when an app is skipped being generated because it already exists.
+module Thoran
+  module Kernel
+    module RequireGem
+
+      def require_gem(load_string, gem_name: nil)
+        require load_string
+      rescue LoadError
+        if gem_name
+          system("gem install #{gem_name}")
+        else
+          system("gem install #{load_string}")
+        end
+        Gem.clear_paths
+        require load_string
+      end
+
+    end
+  end
+end
+
+Kernel.include(Thoran::Kernel::RequireGem)
 
 require 'fileutils'
 require 'json'
-require 'switches.rb'
+require_gem 'switches.rb'
 
 class Shellac
   def generate(output_dir: '.')

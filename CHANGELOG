@@ -1,5 +1,13 @@
 # CHANGELOG
 
+0.11.0 - 20260320
+
++ Kernel#require_gem
+
+  1. + Thoran::Kernel::RequireGem#require_gem
+  2. /require 'switches.rb'/require_gem 'switches.rb'/
+  3. + README.md
+
 0.10.0 - 20260320
 
 Noisy skips when installing.
