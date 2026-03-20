@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.1.0 - 20260113
+
+Find by tab if not a stand-alone window.
+
+  1. ~ create_launcher_script(): Use tell instead of select to find a tab.
+
 0.0.1 - 20260112
 
 Fix setting iTerm window title.
