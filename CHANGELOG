@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.4.4 - 20260311
+
+Use a Python HEREDOC with explicit python3 path.
+
+  1. ~ Shellac#create_launcher_script: Step 2 uses HEREDOC and /opt/homebrew/bin/python3 instead of bash -lc quoted string.
+
 0.4.3 - 20260311
 
 Replace iterm-search + AppleScript with Python API for Step 2.
