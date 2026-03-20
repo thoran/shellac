@@ -2,7 +2,7 @@
 # shellac
 
 # 20260113
-# 0.1.1
+# 0.2.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -12,11 +12,9 @@
 # 3a. shellac --name "Logs" --command "tail -f /var/log/system.log"
 # 3b. shellac -n "Logs" --c "tail -f /var/log/system.log"
 
-# Changes since 0.0:
+# Changes since 0.1:
 # -/0: Find by tab if not a stand-alone window.
-# 1. ~ create_launcher_script(): Use tell instead of select to find a tab.
-# 0/1:
-# 2. Ensure that the window title isn't overwritten by the shell or iTerm.
+# 1. ~ create_launcher_script(): Unminimize a window before selecting it.
 
 require 'fileutils'
 require 'switches.rb'
@@ -83,6 +81,13 @@ class Shellac
       osascript <<'APPLESCRIPT'
       tell application "iTerm"
         activate
+
+        -- Un-minimize all windows first so we can search them
+        repeat with aWindow in windows
+          if miniaturized of aWindow then
+            set miniaturized of aWindow to false
+          end if
+        end repeat
 
         -- Look for existing window with our title
         set windowFound to false
