@@ -2,7 +2,7 @@
 # shellac
 
 # 20260311
-# 0.4.2
+# 0.4.3
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -24,6 +24,8 @@
 # 4. ~ Shellac#create_launcher_script: Step 2 uses window number instead of window_id for AppleScript targeting.
 # 5. ~ Shellac#create_launcher_script: Add $HOME/bin to PATH for iterm-search availability.
 # 6. ~ Shellac#create_launcher_script: Step 2 exact-matches marker line to avoid false positives.
+# 2/3: Replace iterm-search + AppleScript with Python API for Step 2.
+# 7. ~ Shellac#create_launcher_script: Step 2 searches scrollback and activates window/tab via iTerm2 Python API.
 
 require 'fileutils'
 require 'json'
@@ -114,35 +116,24 @@ class Shellac
         exit 0
       fi
 
-      # Step 2: Search for marker in scrollback
-      # MATCH=$(iterm-search --format json "# SHELLAC:#{@app_name}" 2>/dev/null)
-      # MATCH=$(bash -lc 'iterm-search --format json "# SHELLAC:'"#{@app_name}"'"' 2>/dev/null)
-      # WINDOW_NUMBER=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "window") if j.any?' 2>/dev/null)
-      # TAB_NUMBER=$(echo "$MATCH" | ruby -rjson -e 'j = JSON.parse(STDIN.read); puts j.dig(0, "tab") if j.any?' 2>/dev/null)
-      MATCH=$(bash -lc 'iterm-search --format json "# SHELLAC:'"#{@app_name}"'"' 2>/dev/null)
-      WINDOW_NUMBER=$(echo "$MATCH" | ruby -rjson -e '
-        j = JSON.parse(STDIN.read)
-        m = j.find{|r| r["lines"].any?{|l| l.strip == "# SHELLAC:'"#{@app_name}"'"}}
-        puts m["window"] if m
-      ' 2>/dev/null)
-      TAB_NUMBER=$(echo "$MATCH" | ruby -rjson -e '
-        j = JSON.parse(STDIN.read)
-        m = j.find{|r| r["lines"].any?{|l| l.strip == "# SHELLAC:'"#{@app_name}"'"}}
-        puts m["tab"] if m
-      ' 2>/dev/null)
-      echo "MATCH: $MATCH" >> /tmp/shellac-debug.log
-      echo "WINDOW_NUMBER: $WINDOW_NUMBER" >> /tmp/shellac-debug.log
-      echo "TAB_NUMBER: $TAB_NUMBER" >> /tmp/shellac-debug.log
-      echo "PATH: $PATH" >> /tmp/shellac-debug.log
-      if [ -n "$WINDOW_NUMBER" ] && [ -n "$TAB_NUMBER" ]; then
-        osascript <<APPLESCRIPT
-        tell application "iTerm"
-          activate
-          set aWindow to window $WINDOW_NUMBER
-          set index of aWindow to 1
-          select tab $TAB_NUMBER of aWindow
-        end tell
-      APPLESCRIPT
+      # Step 2: Search for marker in scrollback via Python API
+      bash -lc 'python3 -c "
+      import iterm2
+      async def main(connection):
+          app = await iterm2.async_get_app(connection)
+          await app.async_activate()
+          for w in app.terminal_windows:
+              for tab in w.tabs:
+                  for session in tab.sessions:
+                      content = await session.async_get_screen_contents()
+                      lines = [content.line(i).string for i in range(content.number_of_lines)]
+                      if any(\"# SHELLAC:'"#{@app_name}"'\" == line.strip() for line in lines):
+                          await w.async_activate()
+                          await tab.async_select()
+                          return
+      iterm2.run_until_complete(main)
+      "' 2>>/tmp/shellac-debug.log
+      if [ $? -eq 0 ]; then
         exit 0
       fi
 

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+0.4.3 - 20260311
+
+Replace iterm-search + AppleScript with Python API for Step 2.
+
+  1. ~ Shellac#create_launcher_script: Step 2 searches scrollback and activates window/tab via iTerm2 Python API.
+
 0.4.2 - 20260311
 
 Fix Step 2 window targeting and PATH availability.
