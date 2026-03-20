@@ -2,7 +2,7 @@
 # shellac
 
 # 20260112
-# 0.0.0
+# 0.0.1
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -11,6 +11,10 @@
 # 2. shellac --name "Documents" --command "cd documents"
 # 3a. shellac --name "Logs" --command "tail -f /var/log/system.log"
 # 3b. shellac -n "Logs" --c "tail -f /var/log/system.log"
+
+# Changes:
+# 0/1: Fix setting iTerm window title.
+# 1. ~ create_launcher_script(): Add ANSI escape sequence to ensure setting of window title.
 
 require 'fileutils'
 require 'switches.rb'
@@ -100,7 +104,7 @@ class Shellac
           create window with default profile
           tell current session of current window
             set name to "#{@window_title}"
-            write text "#{escape_for_applescript(@command)}"
+            write text "printf '\\\\033]0;#{@window_title}\\\\007'; #{escape_for_applescript(@command)}"
           end tell
         end if
       end tell
