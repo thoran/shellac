@@ -1,5 +1,13 @@
 # CHANGELOG
 
+0.3.0 - 20260120
+
+Add subcommands and batch installation from config.
+
+  1. + Subcommands: build (single app) and install (batch from config).
+  2. + install uses ~/.config/shellac/default.json, outputs to ~/Applications.
+  3. + Creates an example ~/.config/shellac/default.json.
+
 0.2.2 - 20260117
 
 Reorder tab selection before window foregrounding.

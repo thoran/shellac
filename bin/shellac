@@ -1,26 +1,27 @@
 #!/usr/bin/env ruby
 # shellac
 
-# 20260117
-# 0.2.2
+# 20260120
+# 0.3.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
 # Examples:
-# 1. shellac --name "Alpine" --command "alpine"
-# 2. shellac --name "Documents" --command "cd documents"
-# 3a. shellac --name "Logs" --command "tail -f /var/log/system.log"
-# 3b. shellac -n "Logs" --c "tail -f /var/log/system.log"
+# 1. shellac init
+# 2. shellac build --name "alpine" --command "alpine"
+# 3. shellac build --name "Documents" --command "cd ~/Documents"
+# 4. shellac build --name "logs" --command "tail -f /var/log/system.log"
+# 5. shellac install
+# 6. shellac reinstall
 
-# Changes since 0.1:
-# -/0: Find by tab if not a stand-alone window.
-# 1. ~ create_launcher_script(): Unminimize a window before selecting it.
-# 0/1: Ensure that the window comes to the foreground if already un-minimised.
-# 2. ~ create_launcher_script(): Bring the window to the foreground by changing the index of the window to 1.
-# 1/2: Reorder tab selection before window foregrounding.
-# 3. ~ create_launcher_script(): Select tab before setting window index to 1.
+# Changes since 0.2:
+# -/0: Add subcommands and batch installation from config.
+# 1. + Subcommands: build (single app) and install (batch from config).
+# 2. + install uses ~/.config/shellac/default.json, outputs to ~/Applications.
+# 3. + Creates an example ~/.config/shellac/default.json.
 
 require 'fileutils'
+require 'json'
 require 'switches.rb'
 
 class Shellac
@@ -153,36 +154,161 @@ class Shellac
   end
 end
 
+EXAMPLE_CONFIG = [
+  {"name" => "alpine", "command" => "alpine"},
+  {"name" => "Documents", "command" => "cd ~/Documents"},
+  {"name" => "logs", "command" => "tail -f /var/log/system.log"}
+]
+
 def switches
   @switches ||= Switches.new do |s|
-    s.required!(:name){'App name'}
-    s.required!(:command){'Shell command to run'}
+    s.optional!(:name){'App name'}
+    s.optional!(:command){'Shell command to run'}
     s.optional!(:icon){'Path to .icns icon file'}
-    s.optional!(:output, default: '.'){'Output directory'}
+    s.optional!(:output){'Output directory'}
     s.perform(:help?) do
-      puts "shellac - Shell + Mac App Creator"
-      puts "Usage: shellac --name APP_NAME --command COMMAND [options]"
+      puts "shellac - Shell Access App Creator"
       puts
-      puts "Required:"
-      puts "  --name, -n NAME        App name"
-      puts "  --command, -c COMMAND  Shell command to run"
+      puts "Usage:"
+      puts "  shellac init"
+      puts "  shellac build --name APP_NAME --command COMMAND [options]"
+      puts "  shellac install"
       puts
-      puts "Optional:"
-      puts "  --icon, -i PATH        Path to .icns icon file"
-      puts "  --output, -o DIR       Output directory (default: current)"
-      puts "  --help, -h             Show this help"
+      puts "Commands:"
+      puts "  init       Create an example config file to ~/.config/shellac/default.json"
+      puts "  build      Build a single app"
+      puts "  install    Install apps from config to ~/Applications/shellacs"
+      puts "  reinstall  Reinstall apps from config to ~/Applications/shellacs"
+      puts
+      puts "Build options:"
+      puts "  -n, --name NAME        App name (required)"
+      puts "  -c, --command COMMAND  Shell command to run (required)"
+      puts "  -i, --icon PATH        Path to .icns icon file"
+      puts "  -o, --output DIR       Output directory (default: current)"
+      puts
+      puts "Install options:"
+      puts "  -o, --output DIR       Output directory (default: ~/Applications/shellacs)"
+      puts
+      puts "Config file: ~/.config/shellac/default.json"
+      puts 'Format: [{"name": "App Name", "command": "command"}]'
       exit
     end
   end
 end
 
-def main
+def sub_command
+  @sub_command ||= ARGV.shift
+end
+
+def config_file_path
+  File.expand_path('~/.config/shellac/default.json')
+end
+
+def default_install_directory
+  File.expand_path('~/Applications/shellacs')
+end
+
+def supplied_install_directory
+  switches.output
+end
+
+def install_directory
+  case sub_command
+  when 'build'
+    supplied_install_directory || '.'
+  when 'install', 'reinstall'
+    supplied_install_directory || default_install_directory
+  end
+end
+
+def config
+  unless File.exist?(config_file_path)
+    puts "Error: Config file not found: #{config_file_path}"
+    exit 1
+  end
+  JSON.parse(File.read(config_file_path))
+rescue JSON::ParserError => e
+  puts "Error: Invalid JSON in config file: #{e.message}"
+  exit 1
+end
+
+def init
+  output_path = config_file_path
+  if File.exist?(output_path)
+    puts "Default config file already exists at: #{output_path}"
+    exit
+  end
+  output_dir = File.dirname(output_path)
+  FileUtils.mkdir_p(output_dir)
+  File.write(output_path, JSON.pretty_generate(EXAMPLE_CONFIG))
+  puts "Created an example config file at: #{output_path}."
+  puts "Edit this file to customize what shell access applications you want installed in bulk."
+  exit
+end
+
+def build
+  unless switches.name && switches.command
+    puts "Error: build requires --name and --command"
+    puts "Use --help for usage"
+    exit 1
+  end
   generator = Shellac.new(
     app_name: switches.name,
     command: switches.command,
     icon_path: switches.icon
   )
-  generator.generate(output_dir: switches.output)
+  generator.generate(output_dir: install_directory)
+end
+
+def install
+  unless config.is_a?(Array)
+    puts "Error: The config file must contain a JSON array."
+    exit 1
+  end
+  puts "Installing #{config.size} app(s) to: #{install_directory}."
+  puts
+  config.each_with_index do |app_config, index|
+    unless app_config['name'] && app_config['command']
+      unless app_config['name'] && !app_config['command']
+        puts "Warning: Skipping entry #{index + 1} - missing 'command'."
+        next
+      end
+      unless !app_config['name'] && app_config['command']
+        puts "Warning: Skipping entry #{index + 1} - missing 'name'."
+        next
+      end
+      puts "Warning: Skipping entry #{index + 1} - missing 'name' and 'command'."
+      next
+    end
+    install_path = "#{install_directory}/#{app_config['name']}.app"
+    next if File.exist?(install_path)
+    generator = Shellac.new(
+      app_name: app_config['name'],
+      command: app_config['command'],
+      icon_path: app_config['icon']
+    )
+    generator.generate(output_dir: install_directory)
+  end
+end
+
+def reinstall
+  FileUtils.rm_r(Dir.glob("#{install_directory}/*"))
+  install
+end
+
+def main
+  case sub_command
+  when 'init'; init
+  when 'build'; build
+  when 'install'; install
+  when 'reinstall'; reinstall
+  when '--help', '-h', 'help', nil
+    switches.help?
+  else
+    puts "Error: Unknown command '#{sub_command}'"
+    puts "Use --help for usage"
+    exit 1
+  end
 end
 
 main
