@@ -1,5 +1,14 @@
 # CHANGELOG
 
+0.7.0 - 20260312
+
+Replace hardcoded marker with user-configurable marker, defaulting to app name.
+
+  1. + Shellac#initialize: Add marker parameter, defaulting to app_name.
+  2. ~ Shellac#create_launcher_script: Step 2 searches for marker from config instead of '# SHELLAC:<app_name>'.
+  3. - Shellac#create_launcher_script: Remove echo of '# SHELLAC:<app_name>' from Step 3.
+  4. + switches(): Add --marker switch.
+
 0.6.0 - 20260311
 
 Revive orphaned windows by re-running the original command.

@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # shellac
 
-# 20260311
-# 0.6.0
+# 20260312
+# 0.7.0
 
 # Description: Generate .app bundles for launching/finding shell programs in iTerm.
 
@@ -14,9 +14,12 @@
 # 5. shellac install
 # 6. shellac reinstall
 
-# Changes since 0.5:
-# -/0: Revive orphaned windows by re-running the original command.
-# 1. ~ Shellac#create_launcher_script: Step 2 re-runs the original command after retitling.
+# Changes since 0.6:
+# -/0: Replace hardcoded marker with user-configurable marker, defaulting to app name.
+# 1. + Shellac#initialize: Add marker parameter, defaulting to app_name.
+# 2. ~ Shellac#create_launcher_script: Step 2 searches for marker from config instead of '# SHELLAC:<app_name>'.
+# 3. - Shellac#create_launcher_script: Remove echo of '# SHELLAC:<app_name>' from Step 3.
+# 4. + switches(): Add --marker switch.
 
 require 'fileutils'
 require 'json'
@@ -35,10 +38,11 @@ class Shellac
 
   private
 
-  def initialize(app_name:, command:, icon_path: nil)
+  def initialize(app_name:, command:, icon_path: nil, marker: nil)
     @app_name = app_name
     @command = command
     @icon_path = icon_path
+    @marker = marker || app_name
     @bundle_id = "com.thoran.shellac.#{sanitize_bundle_id(app_name)}"
     @window_title = "APP: #{app_name}"
   end
@@ -107,13 +111,12 @@ class Shellac
         exit 0
       fi
 
-
       # Step 2: Search for marker in scrollback via Python API
-      /opt/homebrew/bin/python3 - "#{@app_name}" "#{@command}" <<'PYTHON' 2>>/tmp/shellac-debug.log
+      /opt/homebrew/bin/python3 - "#{@marker}" "#{@app_name}" "#{@command}" <<'PYTHON' 2>>/tmp/shellac-debug.log
       import iterm2, sys
-      marker = "# SHELLAC:" + sys.argv[1]
-      title = "APP: " + sys.argv[1]
-      command = sys.argv[2]
+      marker = sys.argv[1]
+      title = "APP: " + sys.argv[2]
+      command = sys.argv[3]
       async def main(connection):
           app = await iterm2.async_get_app(connection)
           await app.async_activate()
@@ -122,10 +125,10 @@ class Shellac
                   for session in tab.sessions:
                       content = await session.async_get_screen_contents()
                       lines = [content.line(i).string for i in range(content.number_of_lines)]
-                      if any(marker == line.strip() for line in lines):
+                      if any(marker in line for line in lines):
                           await w.async_activate()
                           await tab.async_select()
-                          cmd = "unset PROMPT_COMMAND; printf " + repr('\033]0;' + title + '\007')
+                          cmd = "unset PROMPT_COMMAND; printf " + repr('\\033]0;' + title + '\\007')
                           await session.async_send_text(cmd + chr(10))
                           await session.async_send_text(command + chr(10))
                           sys.exit(0)
@@ -142,7 +145,7 @@ class Shellac
         activate
         create window with default profile
         tell current session of current window
-          write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'; echo '# SHELLAC:#{@app_name}'; #{escape_for_applescript(@command)}"
+          write text "unset PROMPT_COMMAND; printf '\\\\033]0;#{@window_title}\\\\007'; #{escape_for_applescript(@command)}"
         end tell
       end tell
       APPLESCRIPT
@@ -187,7 +190,7 @@ end
 
 EXAMPLE_CONFIG = [
   {"name" => "alpine", "command" => "alpine"},
-  {"name" => "Documents", "command" => "cd ~/Documents"},
+  {"name" => "Documents", "command" => "cd ~/Documents", "marker" => "Documents>"},
   {"name" => "logs", "command" => "tail -f /var/log/system.log"}
 ]
 
@@ -196,6 +199,7 @@ def switches
     s.optional!(:name){'App name'}
     s.optional!(:command){'Shell command to run'}
     s.optional!(:icon){'Path to .icns icon file'}
+    s.optional!(:marker){'Marker to search for in scrollback after reboot'}
     s.optional!(:output){'Output directory'}
     s.perform(:help?) do
       puts "shellac - Shell Access App Creator"
@@ -216,13 +220,14 @@ def switches
       puts "  -n, --name NAME        App name (required)"
       puts "  -c, --command COMMAND  Shell command to run (required)"
       puts "  -i, --icon PATH        Path to .icns icon file"
+      puts "  -m, --marker MARKER    Marker to search for in scrollback after reboot"
       puts "  -o, --output DIR       Output directory (default: current)"
       puts
       puts "Install options:"
       puts "  -o, --output DIR       Output directory (default: ~/Applications/shellacs)"
       puts
       puts "Config file: ~/.config/shellac/default.json"
-      puts 'Format: [{"name": "App Name", "command": "command"}]'
+      puts 'Format: [{"name": "App Name", "command": "command", "marker": "prompt>"}]'
       exit
     end
   end
@@ -287,7 +292,8 @@ def build
   generator = Shellac.new(
     app_name: switches.name,
     command: switches.command,
-    icon_path: switches.icon
+    icon_path: switches.icon,
+    marker: switches.marker
   )
   generator.generate(output_dir: install_directory)
 end
@@ -317,7 +323,8 @@ def install
     generator = Shellac.new(
       app_name: app_config['name'],
       command: app_config['command'],
-      icon_path: app_config['icon']
+      icon_path: app_config['icon'],
+      marker: app_config['marker']
     )
     generator.generate(output_dir: install_directory)
   end
